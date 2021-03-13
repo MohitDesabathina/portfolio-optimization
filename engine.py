@@ -50,3 +50,9 @@ def prices(raw):
         raise ValueError("Use Date and 2–12 unique asset names, 181–1501 increasing ISO dates and positive prices. Check extreme jumps.") from None
 
 
+def estimates(x, shrink):
+    sample = np.cov(x, rowvar=False) * 252
+    cov = (1-shrink)*sample + shrink*np.diag(np.diag(sample)) + np.eye(x.shape[1])*1e-7
+    return x.mean(axis=0)*252, cov
+
+
