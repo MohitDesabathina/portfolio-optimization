@@ -56,3 +56,11 @@ def estimates(x, shrink):
     return x.mean(axis=0)*252, cov
 
 
+def posterior(cov, view):
+    n = len(cov)
+    prior = 3 * cov @ np.full(n, 1/n)
+    p = np.eye(n)[0] - np.eye(n)[1]
+    # Prior uncertainty tau*cov, view variance tau*p'cov*p. Tau cancels.
+    return prior + cov @ p * ((view - p @ prior) / (2 * p @ cov @ p))
+
+
