@@ -64,3 +64,47 @@ def posterior(cov, view):
     return prior + cov @ p * ((view - p @ prior) / (2 * p @ cov @ p))
 
 
+def solve(problem, w):
+    try:
+        problem.solve(solver="CLARABEL")
+    except cp.error.SolverError:
+        raise ValueError("Solver failed. Check the input variation and constraints.") from None
+    if problem.status != cp.OPTIMAL or w.value is None or not np.isfinite(w.value).all():
+        raise ValueError("No optimal allocation. Relax concentration, turnover or cost limits.")
+    return np.asarray(w.value).copy()
+
+
+def weights(method, x, prev, cap=.7, turn=.4, fee=10., budget=25., shrink=.2, view=.02):
+    n = x.shape[1]
+    if method not in METHODS or not (1/n <= cap <= 1 and 0 <= turn <= 1 and
+            0 <= fee <= 500 and 0 <= budget <= 500 and 0 <= shrink <= 1 and -1 <= view <= 1):
+        raise ValueError("Invalid model settings or infeasible weight cap.")
+    if method == METHODS[0]:
+        return np.full(n, 1/n)
+    mu, cov = estimates(x, shrink)
+    limit = min(turn, budget/fee) if fee else turn
+    if np.maximum(prev-cap, 0).sum() > limit + 1e-8:
+        raise ValueError("Drift exceeds the permitted turnover. Relax the weight or turnover cap.")
+    w = cp.Variable(n)
+    constraints = [w >= 0, w <= cap, cp.sum(w) == 1, cp.norm1(w-prev) <= 2*limit]
+    if method == "Risk parity":
+        # Equal component variances at the unconstrained target, then feasible projection.
+        y = cp.Variable(n)
+        obj = .5 * cp.quad_form(y, cp.psd_wrap(cov)) - cp.sum(cp.log(y))
+        target = solve(cp.Problem(cp.Minimize(obj)), y)
+        loss = cp.sum_squares(w - target/target.sum())
+    elif method == "CVaR":
+        z = cp.Variable()
+        loss = z + cp.sum(cp.pos(-x @ w-z))/(.05*len(x))
+    else:
+        if method == "Black–Litterman":
+            mu = posterior(cov, view)
+        loss = 3 * cp.quad_form(w, cp.psd_wrap(cov)) - mu @ w
+    result = solve(cp.Problem(cp.Minimize(loss), constraints), w)
+    if (result.min() < -1e-6 or result.max() > cap + 1e-6 or abs(result.sum()-1) > 1e-6 or
+            abs(result-prev).sum()/2 > limit+1e-6):
+        raise ValueError("Solver exceeded the requested tolerances.")
+    result = np.maximum(0, result)
+    return result / result.sum()
+
+
