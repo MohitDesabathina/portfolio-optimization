@@ -108,3 +108,39 @@ def weights(method, x, prev, cap=.7, turn=.4, fee=10., budget=25., shrink=.2, vi
     return result / result.sum()
 
 
+def run(x, window=120, step=30, **params):
+    if x.ndim!=2 or not (2<=x.shape[1]<=12 and 60<=window<len(x) and step>=1
+        and np.isfinite(x).all() and np.all(x>-1) and np.all(x<=10)):
+        raise ValueError("Check return history, training period and rebalance frequency.")
+    n = x.shape[1]
+    output = {}
+    for name in METHODS:
+        prev = np.full(n, 1/n)
+        nav = [1.]
+        allocations, risks, changes, costs, opening = [], [], [], [], []
+        for i in range(window, len(x), step):
+            opening.append(prev.copy())
+            train = x[i-window:i]
+            target = weights(name, train, prev, **params)
+            change = float(abs(prev-target).sum()/2)
+            changes.append(change)
+            cost = change*params.get("fee",10.)/10000
+            costs.append(nav[-1]*cost)
+            allocations.append(target)
+            _, cov = estimates(train, params.get("shrink", .2))
+            risk = target*(cov @ target)
+            risks.append(risk/risk.sum())
+            holdings = nav[-1]*(1-cost)*target
+            for r in x[i:i+step]:
+                holdings *= 1+r
+                nav.append(float(holdings.sum()))
+                if not np.isfinite(nav[-1]) or nav[-1] < 1e-100 or nav[-1] > 1e100:
+                    raise ValueError("Extreme cumulative returns. Check the price history.")
+            prev = holdings / nav[-1]
+        path = np.array(nav)
+        output[name] = dict(path=path, weights=np.array(allocations), risk=np.array(risks),
+            opening=np.array(opening), cutoffs=np.arange(window, len(x), step),
+            turnover=np.array(changes), costs=np.array(costs), net=path[-1]-1,
+            vol=np.std(np.diff(path)/path[:-1],ddof=1)*np.sqrt(252) if len(path)>2 else 0.,
+            drawdown=np.min(path/np.maximum.accumulate(path)-1))
+    return output
