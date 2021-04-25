@@ -14,3 +14,19 @@ def test_prices():
             prices(csv.replace(a,b).encode())
 
 
+def test_models():
+    _,x=synthetic()
+    mu,s=estimates(x,.35)
+    assert np.linalg.eigvalsh(s).min()>0
+    assert np.diag(s)==pytest.approx(x.var(0,ddof=1)*252+1e-7)
+    prior=3*s@np.ones(5)/5
+    bl=posterior(s,.03)
+    assert bl[0]-bl[1]==pytest.approx((prior[0]-prior[1]+.03)/2)
+    for method in METHODS:
+        w=weights(method,x,np.ones(5)/5,fee=50,budget=1,cap=.24)
+        assert w.sum()==pytest.approx(1) and min(w)>=0 and max(w)<=.240001
+        assert abs(w-.2).sum()/2<=.020001
+    with pytest.raises(ValueError):
+        weights("CVaR",x,np.array([1.,0,0,0,0]),turn=.01,cap=.3)
+
+
