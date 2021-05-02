@@ -30,3 +30,11 @@ def test_models():
         weights("CVaR",x,np.array([1.,0,0,0,0]),turn=.01,cap=.3)
 
 
+def test_parity_and_tail():
+    series=np.array([[.01,0],[-.01,0],[0,.02],[0,-.02]]*50)
+    prev=np.full(2,.5)
+    for method in ("Risk parity","CVaR"):
+        w=weights(method,series,prev,turn=1.,cap=1.)
+        assert w[0]==pytest.approx(2/3,abs=.001)
+
+
