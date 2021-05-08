@@ -38,3 +38,13 @@ def test_parity_and_tail():
         assert w[0]==pytest.approx(2/3,abs=.001)
 
 
+def test_no_lookahead():
+    _,x=synthetic(72,210)
+    a=run(x);x[150:]*=-1;b=run(x)
+    for k in METHODS:
+        np.testing.assert_allclose(a[k]["weights"][:2],b[k]["weights"][:2])
+        np.testing.assert_allclose(a[k]["path"][:31],b[k]["path"][:31])
+        np.testing.assert_allclose(a[k]["risk"].sum(axis=1),1)
+        assert len(a[k]["path"])==91
+
+
