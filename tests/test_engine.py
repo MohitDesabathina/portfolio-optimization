@@ -48,3 +48,9 @@ def test_no_lookahead():
         assert len(a[k]["path"])==91
 
 
+def test_drift_and_charges():
+    x=np.zeros((181,2));x[120,0]=.2
+    result=run(x,fee=100)["Equal weight"]
+    assert result["turnover"][1]==pytest.approx(.6/1.1-.5)
+    assert result["costs"][1]==pytest.approx(.0005)
+    assert result["net"]==pytest.approx(.0995)
