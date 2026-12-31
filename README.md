@@ -1,4 +1,8 @@
-# Portfolio lab
+# Portfolio Optimization Lab
+
+Compare five allocation strategies, including risk parity and Black–Litterman, on rolling windows. Follow the drifted holdings into each rebalance to see how turnover limits and fees change the portfolio.
+
+[Implementation](engine.py) · [Tests](tests/test_audit.py) · [Specification](SPEC.md) · [Screenshot](docs/light.png)
 
 Select a strategy and open **Audit trades and fees**. Each cutoff is the last training return
 number (one-based). The opening mix includes drift. Allocation changes are fractions of
@@ -22,3 +26,7 @@ Only save synthetic settings. Settings live in .runtime/scenario.db. Keep the lo
 Seed 3 illustrates a baseline win. Vary the synthetic seed or upload a local UTF-8 CSV headed Date followed by unique asset names. Provide 181–1501 rows of aligned positive adjusted prices with ascending ISO dates. Uploaded values are used in the session only. The date labels are validated and observations are treated as consecutive trading days. No missing-day adjustments. Do not upload sensitive information.
 
 Training uses the last 120 observations before each 30-day holding period. The first holding is funded from equal weights. Returns compound with drift and one-way turnover costs. The reported costs sum charges in initial wealth units. Volatility assumes 252 observations a year. Estimation error, assumed relative views and constrained projection can change the ranking. See SPEC.md and tests/test_engine.py.
+
+## Project history
+
+Some Git dates represent reconstructed portfolio milestones and may differ from actual development dates. [Development notes](STATUS.md) record local checks and limitations.
